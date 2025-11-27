@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import axios from "axios";
 import ExcelUploader from "./components/ExcelUploader";
+import ApiDataFetcher from "./components/ApiDataFetcher";
 import FieldMappingForm from "./components/FieldMappingForm";
 import MiroConfigForm from "./components/MiroConfigForm";
 import { FieldMapping, LayoutConfig, MiroBoardItemsResponseBody, ProductRow } from "./types";
@@ -32,6 +33,7 @@ const App: React.FC = () => {
   const [result, setResult] = useState<MiroBoardItemsResponseBody | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ percent: number; message: string } | null>(null);
+  const [dataSource, setDataSource] = useState<"excel" | "api">("excel");
 
   const previewRows = useMemo(() => rows.slice(0, 5), [rows]);
 
@@ -175,7 +177,48 @@ const App: React.FC = () => {
         </header>
 
         <main className="space-y-8">
-          <ExcelUploader onDataLoaded={handleDataLoaded} />
+          {/* Data Source Tabs */}
+          <div className="bg-white rounded-2xl p-2 border border-slate-200 shadow-lg">
+            <div className="flex gap-2">
+              <button
+                onClick={() => setDataSource("excel")}
+                className={`flex-1 px-6 py-3 rounded-xl font-semibold transition-all duration-300 ${
+                  dataSource === "excel"
+                    ? "bg-purple-600 text-white shadow-md"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                <div className="flex items-center justify-center gap-2">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  Upload Excel File
+                </div>
+              </button>
+              <button
+                onClick={() => setDataSource("api")}
+                className={`flex-1 px-6 py-3 rounded-xl font-semibold transition-all duration-300 ${
+                  dataSource === "api"
+                    ? "bg-blue-600 text-white shadow-md"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                <div className="flex items-center justify-center gap-2">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  Fetch from API
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Data Source Components */}
+          {dataSource === "excel" ? (
+            <ExcelUploader onDataLoaded={handleDataLoaded} />
+          ) : (
+            <ApiDataFetcher onDataLoaded={handleDataLoaded} />
+          )}
 
           {rows.length > 0 && (
             <>
