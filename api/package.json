@@ -1,0 +1,9 @@
+{
+  "name": "api",
+  "version": "1.0.0",
+  "dependencies": {
+    "@vercel/node": "^3.0.7",
+    "axios": "^1.7.7"
+  }
+}
+

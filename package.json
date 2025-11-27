@@ -1,0 +1,14 @@
+{
+  "name": "resourced-to-miro",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "build": "npm run build --prefix frontend"
+  },
+  "devDependencies": {
+    "@vercel/node": "^3.0.7",
+    "concurrently": "^8.2.2"
+  }
+}
+
