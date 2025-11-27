@@ -6,8 +6,11 @@ export interface FieldMapping {
   descriptionFields: string[];
   imageField?: string;
   imageUrlTemplate?: string;
-   // Optional field to group products visually (e.g. Category, Division)
+  // Optional field to group products visually (e.g. Category, Division)
   groupByField?: string;
+  // Optional secondary and tertiary grouping levels (e.g. Product Type, Season)
+  secondaryGroupByField?: string;
+  tertiaryGroupByField?: string;
 }
 
 export interface LayoutConfig {

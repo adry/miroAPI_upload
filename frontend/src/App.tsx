@@ -31,6 +31,7 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<MiroBoardItemsResponseBody | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ percent: number; message: string } | null>(null);
 
   const previewRows = useMemo(() => rows.slice(0, 5), [rows]);
 
@@ -39,7 +40,8 @@ const App: React.FC = () => {
     setColumns(cols);
     setResult(null);
     setError(null);
-    // Reset mapping but keep old choices if columns are similar
+    // Reset mapping but keep old choices if columns are similar,
+    // and preselect sensible defaults when available.
     setMapping((prev) => {
       // try to auto-detect an "image URL" column if no previous mapping exists
       const autoImageField =
@@ -47,12 +49,53 @@ const App: React.FC = () => {
           ? prev.imageField
           : cols.find((c) => c.toLowerCase() === "image url");
 
+      const findIfPresent = (name: string) =>
+        cols.find((c) => c.toLowerCase() === name.toLowerCase());
+
+      const defaultTitle = findIfPresent("Product Name");
+
+      const defaultSubtitleCandidates = ["Article Number", "Color"];
+      const defaultSubtitleFields = defaultSubtitleCandidates
+        .map((n) => findIfPresent(n))
+        .filter((v): v is string => Boolean(v));
+
+      const defaultDescriptionCandidates = [
+        "Principal Material - Type",
+        "Size Range",
+        "Retail Price",
+        "Retail Price Currency",
+      ];
+      const defaultDescriptionFields = defaultDescriptionCandidates
+        .map((n) => findIfPresent(n))
+        .filter((v): v is string => Boolean(v));
+
+      const defaultPrimaryGroup = findIfPresent("Division");
+      const defaultSecondaryGroup = findIfPresent("Product Type");
+
       return {
         ...prev,
-        titleField: cols.includes(prev.titleField) ? prev.titleField : "",
-        subtitleFields: prev.subtitleFields.filter((f) => cols.includes(f)),
-        descriptionFields: prev.descriptionFields.filter((f) => cols.includes(f)),
+        titleField: cols.includes(prev.titleField)
+          ? prev.titleField
+          : defaultTitle && cols.includes(defaultTitle)
+          ? defaultTitle
+          : "",
+        subtitleFields:
+          prev.subtitleFields.length > 0
+            ? prev.subtitleFields.filter((f) => cols.includes(f))
+            : defaultSubtitleFields,
+        descriptionFields:
+          prev.descriptionFields.length > 0
+            ? prev.descriptionFields.filter((f) => cols.includes(f))
+            : defaultDescriptionFields,
         imageField: autoImageField,
+        groupByField:
+          prev.groupByField && cols.includes(prev.groupByField)
+            ? prev.groupByField
+            : defaultPrimaryGroup,
+        secondaryGroupByField:
+          prev.secondaryGroupByField && cols.includes(prev.secondaryGroupByField)
+            ? prev.secondaryGroupByField
+            : defaultSecondaryGroup,
       };
     });
   };
@@ -65,6 +108,7 @@ const App: React.FC = () => {
   const handlePushToMiro = async () => {
     setError(null);
     setResult(null);
+    setProgress(null);
 
     if (!rows.length) {
       setError("Please import an Excel file first.");
@@ -79,8 +123,10 @@ const App: React.FC = () => {
       return;
     }
 
+    setProgress({ percent: 10, message: "Validating configuration and preparing items..." });
     setLoading(true);
     try {
+      setProgress({ percent: 40, message: "Sending product cards to backend and Miro API..." });
       const response = await axios.post<MiroBoardItemsResponseBody>("/api/miro/board-items", {
         miroAccessToken,
         boardId,
@@ -89,6 +135,10 @@ const App: React.FC = () => {
         layout,
       });
       setResult(response.data);
+      setProgress({
+        percent: 100,
+        message: "Finished creating product frames and images on Miro.",
+      });
     } catch (err: any) {
       const message =
         err?.response?.data?.message ||
@@ -96,43 +146,57 @@ const App: React.FC = () => {
         err?.message ||
         "Unknown error occurred while pushing to Miro.";
       setError(String(message));
+      setProgress({
+        percent: 100,
+        message: "An error occurred while creating product frames. Please review the message above.",
+      });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-purple-50">
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <header className="mb-8 text-center">
-          <div className="inline-block mb-4">
-            <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent mb-3">
-              ✨ PLM Excel to Miro Cards
-            </h1>
+    <div className="min-h-screen bg-slate-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <header className="mb-12 text-center">
+          <div className="inline-flex items-center justify-center w-16 h-16 mb-6 transform hover:scale-110 transition-transform duration-300">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center shadow-lg">
+              <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
           </div>
-          <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-            Import your PLM Excel export, map fields, and create a beautiful grid of Miro cards with ease.
+          <h1 className="text-5xl md:text-6xl font-bold mb-6 text-slate-900">
+            Resourced to Miro
+          </h1>
+          <p className="text-xl md:text-2xl text-slate-600 max-w-3xl mx-auto leading-relaxed">
+            Transform your product data into beautiful Miro boards with intelligent field mapping
           </p>
         </header>
 
-        <main className="space-y-6">
+        <main className="space-y-8">
           <ExcelUploader onDataLoaded={handleDataLoaded} />
 
           {rows.length > 0 && (
             <>
-              <div className="bg-white rounded-xl shadow-lg p-6 border border-slate-200 hover:shadow-xl transition-shadow">
-                <h2 className="text-2xl font-bold text-slate-800 mb-4 flex items-center gap-2">
-                  📊 Preview
-                </h2>
-                <p className="text-slate-600 mb-4">
-                  Loaded <strong className="text-blue-600">{rows.length}</strong> rows. Showing first {previewRows.length} rows:
+              <div className="bg-white rounded-2xl p-8 border border-slate-200 shadow-lg">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center shadow-md">
+                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                  </div>
+                  <h2 className="text-3xl font-bold text-slate-900">Data Preview</h2>
+                </div>
+                <p className="text-slate-600 mb-6 text-lg">
+                  Successfully loaded <span className="font-bold text-purple-600">{rows.length}</span> rows. Showing preview of first <span className="font-bold text-purple-600">{previewRows.length}</span> rows:
                 </p>
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full border-collapse text-sm">
+                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                  <table className="w-full border-collapse">
                     <thead>
-                      <tr className="bg-gradient-to-r from-slate-100 to-slate-50">
+                      <tr className="bg-slate-50 border-b border-slate-200">
                         {columns.map((col) => (
-                          <th key={col} className="px-4 py-3 text-left font-semibold text-slate-700 border-b border-slate-200">
+                          <th key={col} className="px-6 py-4 text-left font-semibold text-slate-700 uppercase text-xs tracking-wider">
                             {col}
                           </th>
                         ))}
@@ -140,10 +204,10 @@ const App: React.FC = () => {
                     </thead>
                     <tbody>
                       {previewRows.map((row, idx) => (
-                        <tr key={idx} className="hover:bg-blue-50/50 transition-colors border-b border-slate-100 last:border-0">
+                        <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150 last:border-0">
                           {columns.map((col) => (
-                            <td key={col} className="px-4 py-2.5 text-slate-600">
-                              {row[col] ?? ""}
+                            <td key={col} className="px-6 py-4 text-slate-700">
+                              {row[col] ?? <span className="text-slate-400 italic">—</span>}
                             </td>
                           ))}
                         </tr>
@@ -163,36 +227,80 @@ const App: React.FC = () => {
                 onLayoutChange={setLayout}
               />
 
-              <div className="bg-white rounded-xl shadow-lg p-6 border border-slate-200 hover:shadow-xl transition-shadow">
-                <h2 className="text-2xl font-bold text-slate-800 mb-4 flex items-center gap-2">
-                  🚀 Push to Miro
-                </h2>
+              <div className="bg-white rounded-2xl p-8 border border-slate-200 shadow-lg">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center shadow-md">
+                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                  </div>
+                  <h2 className="text-3xl font-bold text-slate-900">Push to Miro</h2>
+                </div>
                 <button
                   onClick={handlePushToMiro}
                   disabled={loading}
-                  className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:from-slate-400 disabled:to-slate-500 text-white font-semibold px-6 py-3 rounded-full shadow-md hover:shadow-lg transform hover:scale-105 disabled:transform-none transition-all duration-200 disabled:cursor-not-allowed"
+                  className="px-8 py-4 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-400 font-semibold text-white text-lg rounded-xl shadow-md hover:shadow-lg transform hover:scale-105 disabled:scale-100 disabled:cursor-not-allowed transition-all duration-300 flex items-center gap-3"
                 >
-                  {loading ? "⏳ Pushing to Miro..." : "✨ Push to Miro"}
+                  {loading ? (
+                    <>
+                      <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Pushing to Miro...
+                    </>
+                  ) : (
+                    <>
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      </svg>
+                      Push to Miro
+                    </>
+                  )}
                 </button>
+                {progress && (
+                  <div className="mt-6 space-y-2">
+                    <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-purple-500 to-indigo-500 transition-all duration-300"
+                        style={{ width: `${Math.min(Math.max(progress.percent, 5), 100)}%` }}
+                      />
+                    </div>
+                    <p className="text-sm text-slate-600 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse" />
+                      {progress.message}
+                    </p>
+                  </div>
+                )}
                 {error && (
-                  <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-                    <p className="text-red-700 font-medium flex items-center gap-2">
-                      <span>❌</span>
+                  <div className="mt-6 p-5 bg-red-50 border border-red-200 rounded-xl">
+                    <p className="text-red-700 font-medium flex items-center gap-3">
+                      <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
                       {error}
                     </p>
                   </div>
                 )}
                 {result && (
-                  <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
-                    <p className="text-green-800 mb-2">
-                      ✅ Created <strong className="text-green-700">{result.createdCards}</strong> cards and{" "}
-                      <strong className="text-green-700">{result.createdImages}</strong> images on board{" "}
-                      <strong className="text-green-700">{boardId}</strong>.
+                  <div className="mt-6 p-5 bg-green-50 border border-green-200 rounded-xl">
+                    <p className="text-green-800 mb-3 flex items-center gap-3">
+                      <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Successfully created <span className="font-bold text-green-900">{result.createdCards}</span> product frames and{" "}
+                      <span className="font-bold text-green-900">{result.createdImages}</span> images on board{" "}
+                      <span className="font-bold text-green-900">{boardId}</span>.
                     </p>
                     {result.errors.length > 0 && (
-                      <div className="mt-3">
-                        <p className="text-amber-700 font-medium mb-2">⚠️ Some items failed:</p>
-                        <ul className="list-disc list-inside space-y-1 text-amber-600">
+                      <div className="mt-4 pt-4 border-t border-yellow-200">
+                        <p className="text-yellow-800 font-medium mb-2 flex items-center gap-2">
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                          </svg>
+                          Some items failed:
+                        </p>
+                        <ul className="list-disc list-inside space-y-1 text-yellow-700 ml-4">
                           {result.errors.map((e, i) => (
                             <li key={i}>{e}</li>
                           ))}
